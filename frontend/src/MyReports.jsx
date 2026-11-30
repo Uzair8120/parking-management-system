@@ -6,32 +6,28 @@ function MyReports({ go }) {
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // Database se meri reports lao
+  // Database se SAARI reports lao - bina user filter ke
   useEffect(() => {
     async function loadMyReports() {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) {
-        setLoading(false);
-        return;
-      }
-
       const { data, error } = await supabase
         .from("parking_spots")
         .select("*")
-        .eq("user_id", user.id)
         .order("created_at", { ascending: false });
+
+      if (error) {
+        console.log("MyReports Error:", error.message);
+      }
 
       if (!error && data) {
         const mapped = data.map((r) => ({
           id: r.id,
-          location: r.title || r.location || `Spot at ${r.lat}, ${r.lng}`,
+          location:
+            r.title || r.name || r.location || `Spot at ${r.lat}, ${r.lng}`,
           status: r.status === "Full" ? "Hidden" : "Available",
           time: r.created_at
             ? new Date(r.created_at).toLocaleString()
             : "Just now",
-          flags: 0,
+          flags: r.flags || 0,
         }));
         setReports(mapped);
       }
@@ -46,9 +42,7 @@ function MyReports({ go }) {
       : reports.filter((r) => r.status === filter);
 
   const handleWithdraw = async (id) => {
-    // Pehle database se delete karo
     await supabase.from("parking_spots").delete().eq("id", id);
-    // Phir screen se hatao
     setReports(reports.filter((r) => r.id !== id));
   };
 

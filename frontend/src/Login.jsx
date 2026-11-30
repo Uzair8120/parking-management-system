@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { supabase } from "./supabase";
 
-function Login({ go }) {
+function Login({ go, onLogin }) {
   const [email, setEmail] = useState("");
   const [pass, setPass] = useState("");
   const [msg, setMsg] = useState("");
@@ -28,8 +28,28 @@ function Login({ go }) {
       return;
     }
 
-    setMsg("Welcome back! 🎉");
-    setTimeout(() => go("explore"), 1000);
+    // JO LOGIN KAREGA USKA NAAM NIKALO
+    const supaUser = data.user;
+    const metaName =
+      supaUser?.user_metadata?.name ||
+      supaUser?.user_metadata?.full_name ||
+      supaUser?.user_metadata?.display_name;
+    const emailName = email
+      .split("@")[0]
+      .replace(/[._-]/g, " ")
+      .replace(/\b\w/g, (c) => c.toUpperCase());
+
+    const loggedUser = {
+      id: supaUser?.id,
+      email: supaUser?.email || email,
+      name: metaName || emailName,
+    };
+
+    // App.jsx ko bata do - ab har jagah ye naam aayega
+    if (onLogin) onLogin(loggedUser);
+
+    setMsg(`Welcome back, ${loggedUser.name}! 🎉`);
+    setTimeout(() => go("explore"), 800);
   };
 
   return (
@@ -80,7 +100,6 @@ function Login({ go }) {
             </span>
             <b style={{ fontSize: 12, color: "#fff" }}>ParkingSpotter</b>
           </div>
-
           <div
             style={{
               background: "#1E3A8A",
@@ -96,7 +115,6 @@ function Login({ go }) {
           >
             ● YOUR COMMUNITY CONNECTED
           </div>
-
           <h1
             style={{
               fontSize: 28,
@@ -113,7 +131,6 @@ function Login({ go }) {
           <p style={{ fontSize: 11, color: "#94A3B8", margin: "0 0 20px 0" }}>
             Log in to submit. Browse any time.
           </p>
-
           <div
             style={{
               marginTop: 10,
@@ -339,5 +356,4 @@ function Login({ go }) {
     </div>
   );
 }
-
 export default Login;

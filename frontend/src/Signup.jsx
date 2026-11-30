@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { supabase } from "./supabase";
 
-function Signup({ go }) {
+function Signup({ go, onLogin }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [pass, setPass] = useState("");
@@ -30,7 +30,7 @@ function Signup({ go }) {
       email: email,
       password: pass,
       options: {
-        data: { full_name: name },
+        data: { full_name: name, name: name },
       },
     });
 
@@ -41,8 +41,16 @@ function Signup({ go }) {
       return;
     }
 
-    setMsg("Account created! Welcome to ParkingSpotter 🎉");
-    setTimeout(() => go("explore"), 1000);
+    // SIGNUP WALA NAAM APP KO BHEJO - YEHI HAR JAGAH DIKHEGA
+    const newUser = {
+      id: data.user?.id,
+      email: email,
+      name: name.trim(),
+    };
+    if (onLogin) onLogin(newUser);
+
+    setMsg(`Account created! Welcome, ${name} 🎉`);
+    setTimeout(() => go("explore"), 800);
   };
 
   return (
@@ -93,7 +101,6 @@ function Signup({ go }) {
             </span>
             <b style={{ fontSize: 12, color: "#fff" }}>ParkingSpotter</b>
           </div>
-
           <div
             style={{
               background: "#1E3A8A",
@@ -109,7 +116,6 @@ function Signup({ go }) {
           >
             ● YOUR COMMUNITY CONNECTED
           </div>
-
           <h1
             style={{
               fontSize: 28,
@@ -126,8 +132,6 @@ function Signup({ go }) {
           <p style={{ fontSize: 11, color: "#94A3B8", margin: "0 0 20px 0" }}>
             Sign in to submit. Browse any time.
           </p>
-
-          {/* MAP */}
           <div
             style={{
               marginTop: 10,
@@ -466,5 +470,4 @@ function Signup({ go }) {
     </div>
   );
 }
-
 export default Signup;

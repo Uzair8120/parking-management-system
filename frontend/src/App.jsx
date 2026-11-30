@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Home from "./Home";
 import How from "./How";
 import Explore from "./Explore";
@@ -16,67 +16,58 @@ import SystemStates from "./SystemStates.jsx";
 function App() {
   const [page, setPage] = useState("home");
 
+  // JO LOGIN KAREGA USKA NAAM YAHAN AAYEGA
+  const [user, setUser] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("parking_user") || "null");
+    } catch {
+      return null;
+    }
+  });
+
   const [selectedSpot, setSelectedSpot] = useState({
     name: "Main Bazaar, Khuiratta",
     dist: "120m • Available",
     time: "2 min",
-    reporter_name: "Uzair",
+    reporter_name: "Guest",
     lat: "33.3600",
     lng: "74.0270",
   });
 
-  // FIXED: Har report me reporter_name + sahi Khuiratta lat/lng
-  const [reports, setReports] = useState([
-    {
-      name: "Main Bazaar, Khuiratta",
-      dist: "120m • Available",
-      time: "2 min",
-      lat: "33.3600",
-      lng: "74.0270",
-      status: "Available now",
-      note: "",
-      reporter_name: "Uzair",
-    },
-    {
-      name: "College Road, Khuiratta",
-      dist: "180m • Almost Full",
-      time: "5 min",
-      lat: "33.3610",
-      lng: "74.0280",
-      status: "Almost full",
-      note: "",
-      reporter_name: "Uzair",
-    },
-    {
-      name: "Kotli Road, Khuiratta",
-      dist: "240m • Available",
-      time: "9 min",
-      lat: "33.3620",
-      lng: "74.0290",
-      status: "Available now",
-      note: "",
-      reporter_name: "Uzair",
-    },
-    {
-      name: "Hospital Road, Khuiratta",
-      dist: "400m • Full",
-      time: "12 min",
-      lat: "33.3630",
-      lng: "74.0300",
-      status: "Full",
-      note: "",
-      reporter_name: "Uzair",
-    },
-  ]);
+  const [reports, setReports] = useState([]);
+
+  // Login hote hi user save karo
+  const handleLogin = (loggedUser) => {
+    setUser(loggedUser);
+    localStorage.setItem("parking_user", JSON.stringify(loggedUser));
+    setPage("home");
+  };
+
+  const handleLogout = () => {
+    setUser(null);
+    localStorage.removeItem("parking_user");
+    setPage("home");
+  };
 
   const addReport = (newReport) => {
-    setReports([newReport, ...reports]);
+    // Report me login wale ka naam laga do
+    const withName = {
+      ...newReport,
+      reporter_name:
+        user?.name ||
+        user?.email?.split("@")[0] ||
+        newReport.reporter_name ||
+        "Guest",
+    };
+    setReports([withName, ...reports]);
   };
 
   const go = (p) => {
     setPage(p);
     window.scrollTo(0, 0);
   };
+
+  const userName = user?.name || user?.email?.split("@")[0] || "Guest";
 
   return (
     <div
@@ -87,18 +78,108 @@ function App() {
         padding: 16,
       }}
     >
+      {/* OOPER LOGIN WALA NAME */}
+      <div
+        style={{
+          maxWidth: 1050,
+          margin: "0 auto 8px auto",
+          display: "flex",
+          justifyContent: "flex-end",
+          gap: 8,
+          alignItems: "center",
+        }}
+      >
+        {user ? (
+          <>
+            <span style={{ fontSize: 11, fontWeight: 700 }}>👤 {userName}</span>
+            <button
+              onClick={() => go("profile")}
+              style={{
+                background: "#fff",
+                border: "1px solid #E2E8F0",
+                padding: "5px 10px",
+                borderRadius: 20,
+                fontSize: 11,
+                fontWeight: 700,
+                cursor: "pointer",
+              }}
+            >
+              Profile
+            </button>
+            <button
+              onClick={handleLogout}
+              style={{
+                background: "#FEF2F2",
+                color: "#DC2626",
+                border: "1px solid #FECACA",
+                padding: "5px 10px",
+                borderRadius: 20,
+                fontSize: 11,
+                fontWeight: 700,
+                cursor: "pointer",
+              }}
+            >
+              Logout
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              onClick={() => go("login")}
+              style={{
+                background: "#fff",
+                border: "1px solid #E2E8F0",
+                padding: "5px 10px",
+                borderRadius: 20,
+                fontSize: 11,
+                fontWeight: 700,
+                cursor: "pointer",
+              }}
+            >
+              Log in
+            </button>
+            <button
+              onClick={() => go("signup")}
+              style={{
+                background: "#2563EB",
+                color: "#fff",
+                border: "none",
+                padding: "5px 10px",
+                borderRadius: 20,
+                fontSize: 11,
+                fontWeight: 700,
+                cursor: "pointer",
+              }}
+            >
+              Sign up
+            </button>
+          </>
+        )}
+      </div>
+
       <div style={{ maxWidth: 1050, margin: "16px auto" }}>
-        {page === "home" && <Home go={go} onSelectSpot={setSelectedSpot} />}
+        {page === "home" && (
+          <Home go={go} onSelectSpot={setSelectedSpot} user={user} />
+        )}
         {page === "how" && <How go={go} />}
         {page === "explore" && (
-          <Explore go={go} onSelectSpot={setSelectedSpot} reports={reports} />
+          <Explore
+            go={go}
+            onSelectSpot={setSelectedSpot}
+            reports={reports}
+            user={user}
+          />
         )}
         {page === "spot" && <Spot go={go} spot={selectedSpot} />}
-        {page === "signup" && <Signup go={go} />}
-        {page === "login" && <Login go={go} />}
-        {page === "report" && <Report go={go} onAdd={addReport} />}
-        {page === "myreports" && <MyReports go={go} reports={reports} />}
-        {page === "profile" && <Profile go={go} />}
+        {page === "signup" && <Signup go={go} onLogin={handleLogin} />}
+        {page === "login" && <Login go={go} onLogin={handleLogin} />}
+        {page === "report" && <Report go={go} onAdd={addReport} user={user} />}
+        {page === "myreports" && (
+          <MyReports go={go} reports={reports} user={user} />
+        )}
+        {page === "profile" && (
+          <Profile go={go} user={user} onLogout={handleLogout} />
+        )}
         {page === "admin" && <Admin go={go} />}
         {page === "moderation" && <Moderation go={go} />}
         {page === "empty" && <EmptyStates go={go} />}

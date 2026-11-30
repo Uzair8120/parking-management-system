@@ -20,45 +20,52 @@ function App() {
     name: "Main Bazaar, Khuiratta",
     dist: "120m • Available",
     time: "2 min",
+    reporter_name: "Uzair",
+    lat: "33.3600",
+    lng: "74.0270",
   });
 
-  // YAHAN CHANGE KIYA HAI - Reports yahan save hongi
+  // FIXED: Har report me reporter_name + sahi Khuiratta lat/lng
   const [reports, setReports] = useState([
     {
       name: "Main Bazaar, Khuiratta",
       dist: "120m • Available",
       time: "2 min",
-      lat: "33.3500",
-      lng: "72.4771",
+      lat: "33.3600",
+      lng: "74.0270",
       status: "Available now",
       note: "",
+      reporter_name: "Uzair",
     },
     {
       name: "College Road, Khuiratta",
       dist: "180m • Almost Full",
       time: "5 min",
-      lat: "33.3520",
-      lng: "72.4790",
+      lat: "33.3610",
+      lng: "74.0280",
       status: "Almost full",
       note: "",
+      reporter_name: "Uzair",
     },
     {
       name: "Kotli Road, Khuiratta",
       dist: "240m • Available",
       time: "9 min",
-      lat: "33.3480",
-      lng: "72.4750",
+      lat: "33.3620",
+      lng: "74.0290",
       status: "Available now",
       note: "",
+      reporter_name: "Uzair",
     },
     {
       name: "Hospital Road, Khuiratta",
       dist: "400m • Full",
       time: "12 min",
-      lat: "33.3550",
-      lng: "72.4800",
+      lat: "33.3630",
+      lng: "74.0300",
       status: "Full",
       note: "",
+      reporter_name: "Uzair",
     },
   ]);
 
@@ -81,7 +88,7 @@ function App() {
       }}
     >
       <div style={{ maxWidth: 1050, margin: "16px auto" }}>
-        {page === "home" && <Home go={go} />}
+        {page === "home" && <Home go={go} onSelectSpot={setSelectedSpot} />}
         {page === "how" && <How go={go} />}
         {page === "explore" && (
           <Explore go={go} onSelectSpot={setSelectedSpot} reports={reports} />

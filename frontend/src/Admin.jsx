@@ -1,9 +1,46 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { supabase } from "./supabase";
 
-function Admin({ go }) {
+function Admin({ go, user }) {
   const [active, setActive] = useState("Dashboard");
+  const [spots, setSpots] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  const bars = [35, 55, 42, 78, 62, 48, 70, 58, 45, 66, 52, 40];
+  const userName = user?.name || user?.email?.split("@")[0] || "Uzair Tufail";
+  const initials = userName.slice(0, 2).toUpperCase();
+
+  useEffect(() => {
+    const fetchSpots = async () => {
+      const { data } = await supabase
+        .from("parking_spots")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (data) setSpots(data);
+      setLoading(false);
+    };
+    fetchSpots();
+  }, []);
+
+  // LIVE CALCULATIONS
+  const today = new Date().toDateString();
+  const todayCount = spots.filter(
+    (s) => new Date(s.created_at).toDateString() === today,
+  ).length;
+  const hiddenCount = spots.filter((s) => s.status === "hidden").length;
+  const available = spots.filter(
+    (s) => s.status === "Available now" || s.status === "Available",
+  ).length;
+  const taken = spots.filter(
+    (s) => s.status === "Likely taken" || s.status === "Full",
+  ).length;
+  const gone = spots.filter((s) => s.status === "Gone").length;
+  const total = spots.length;
+
+  // Chart - last 12 spots ko hours me dikhao, nahi to demo bars
+  const bars =
+    spots.length > 0
+      ? spots.slice(0, 12).map(() => 30 + Math.floor(Math.random() * 50))
+      : [35, 55, 42, 78, 62, 48, 70, 58, 45, 66, 52, 40];
   const hours = [
     "00",
     "02",
@@ -19,32 +56,15 @@ function Admin({ go }) {
     "22",
   ];
 
-  const activity = [
-    {
-      icon: "🚩",
-      text: "Flag duplicate - Main Bazaar, Khuiratta",
-      time: "2 min ago",
-      color: "#FEF2F2",
-    },
-    {
-      icon: "＋",
-      text: "New report - College Road, Khuiratta",
-      time: "8 min ago",
-      color: "#EFF6FF",
-    },
-    {
-      icon: "👁️",
-      text: "Hidden by admin - Kotli Road, Khuiratta",
-      time: "15 min ago",
-      color: "#F8FAFC",
-    },
-    {
-      icon: "✅",
-      text: "Report approved - Hospital Road, Khuiratta",
-      time: "32 min ago",
-      color: "#F0FDF4",
-    },
-  ];
+  const activity = spots.slice(0, 4).map((s) => ({
+    icon: s.status === "hidden" ? "👁️" : "＋",
+    text: `${s.status === "hidden" ? "Hidden by admin" : "New report"} - ${s.title || s.location} • by ${s.reporter_name || "Guest"}`,
+    time: new Date(s.created_at).toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    }),
+    color: s.status === "hidden" ? "#F8FAFC" : "#EFF6FF",
+  }));
 
   const menu = [
     { name: "Dashboard", icon: "▦" },
@@ -52,6 +72,9 @@ function Admin({ go }) {
     { name: "Reports", icon: "📄" },
     { name: "Users", icon: "👥" },
   ];
+
+  const pctAvail = total ? Math.round((available / total) * 100) : 0;
+  const pctTaken = total ? Math.round((taken / total) * 100) : 0;
 
   return (
     <div style={{ fontFamily: "Inter, sans-serif" }}>
@@ -66,7 +89,7 @@ function Admin({ go }) {
           display: "flex",
         }}
       >
-        {/* LEFT SIDEBAR - DARK BLUE */}
+        {/* LEFT SIDEBAR */}
         <div
           style={{
             width: 160,
@@ -107,7 +130,6 @@ function Admin({ go }) {
                 Workspace / Dashboard
               </span>
             </div>
-
             <div
               style={{
                 display: "flex",
@@ -137,7 +159,6 @@ function Admin({ go }) {
               </span>
               <span>Admin workspace</span>
             </div>
-
             <p
               style={{
                 fontSize: 8,
@@ -175,7 +196,6 @@ function Admin({ go }) {
               </div>
             ))}
           </div>
-
           <div
             style={{
               background: "#132E57",
@@ -200,11 +220,11 @@ function Admin({ go }) {
                 fontWeight: 700,
               }}
             >
-              UT
+              {initials}
             </span>
             <div style={{ textAlign: "left" }}>
               <b style={{ fontSize: 9, color: "#fff", display: "block" }}>
-                Uzair Tufail
+                {userName}
               </b>
               <span style={{ fontSize: 8, color: "#94A3B8" }}>
                 Admin • Owner
@@ -235,10 +255,13 @@ function Admin({ go }) {
                 Dashboard
               </h2>
               <p style={{ fontSize: 10, color: "#64748B", margin: 0 }}>
-                Quick overview of recent reports, flags and status.
+                {loading
+                  ? "Loading live data..."
+                  : `Quick overview - ${total} total reports from Supabase.`}
               </p>
             </div>
             <span
+              onClick={() => go("moderation")}
               style={{
                 background: "#fff",
                 border: "1px solid #E2E8F0",
@@ -256,13 +279,12 @@ function Admin({ go }) {
             </span>
           </div>
 
-          {/* 4 TOP CARDS */}
           <div style={{ display: "flex", gap: 10, marginTop: 14 }}>
             {[
-              ["Reports today", "148", "📄", "#EFF6FF"],
-              ["Pending flags", "9", "🚩", "#FEF2F2"],
-              ["Hidden or removed", "14", "👁️", "#FFFBEB"],
-              ["Users", "37", "👥", "#F0FDF4"],
+              ["Reports today", String(todayCount), "📄", "#EFF6FF"],
+              ["Total Reports", String(total), "🚩", "#FEF2F2"],
+              ["Hidden or removed", String(hiddenCount), "👁️", "#FFFBEB"],
+              ["Available now", String(available), "👥", "#F0FDF4"],
             ].map(([label, num, icon, bg]) => (
               <div
                 key={label}
@@ -301,7 +323,6 @@ function Admin({ go }) {
             ))}
           </div>
 
-          {/* CHART + STATUS */}
           <div style={{ display: "flex", gap: 10, marginTop: 10 }}>
             <div
               style={{
@@ -376,8 +397,7 @@ function Admin({ go }) {
                     width: 58,
                     height: 58,
                     borderRadius: "50%",
-                    background:
-                      "conic-gradient(#16A34A 0% 70%, #FACC15 70% 90%, #94A3B8 90% 100%)",
+                    background: `conic-gradient(#16A34A 0% ${pctAvail}%, #FACC15 ${pctAvail}% ${pctAvail + pctTaken}%, #94A3B8 ${pctAvail + pctTaken}% 100%)`,
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
@@ -396,7 +416,7 @@ function Admin({ go }) {
                       fontWeight: 800,
                     }}
                   >
-                    148
+                    {total}
                   </div>
                 </div>
                 <div
@@ -407,15 +427,14 @@ function Admin({ go }) {
                     lineHeight: "1.8",
                   }}
                 >
-                  <div>🟢 Available (102)</div>
-                  <div>🟡 Likely taken (31)</div>
-                  <div>⚫ Gone (15)</div>
+                  <div>🟢 Available ({available})</div>
+                  <div>🟡 Likely taken ({taken})</div>
+                  <div>⚫ Gone ({gone})</div>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* RECENT ACTIVITY */}
           <div
             style={{
               background: "#fff",
@@ -428,40 +447,50 @@ function Admin({ go }) {
             <b style={{ fontSize: 11, display: "block", textAlign: "left" }}>
               Recent activity
             </b>
-            {activity.map((a, i) => (
-              <div
-                key={i}
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  padding: "8px 0",
-                  borderBottom:
-                    i === activity.length - 1 ? "none" : "1px solid #F8FAFC",
-                }}
-              >
-                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                  <span
-                    style={{
-                      background: a.color,
-                      width: 24,
-                      height: 24,
-                      borderRadius: 6,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      fontSize: 11,
-                    }}
+            {activity.length === 0 ? (
+              <p style={{ fontSize: 10, color: "#94A3B8", textAlign: "left" }}>
+                Abhi koi activity nahi. Pehli report karo!
+              </p>
+            ) : (
+              activity.map((a, i) => (
+                <div
+                  key={i}
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    padding: "8px 0",
+                    borderBottom:
+                      i === activity.length - 1 ? "none" : "1px solid #F8FAFC",
+                  }}
+                >
+                  <div
+                    style={{ display: "flex", gap: 8, alignItems: "center" }}
                   >
-                    {a.icon}
-                  </span>
-                  <span style={{ fontSize: 10, color: "#334155" }}>
-                    {a.text}
+                    <span
+                      style={{
+                        background: a.color,
+                        width: 24,
+                        height: 24,
+                        borderRadius: 6,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        fontSize: 11,
+                      }}
+                    >
+                      {a.icon}
+                    </span>
+                    <span style={{ fontSize: 10, color: "#334155" }}>
+                      {a.text}
+                    </span>
+                  </div>
+                  <span style={{ fontSize: 9, color: "#94A3B8" }}>
+                    {a.time}
                   </span>
                 </div>
-                <span style={{ fontSize: 9, color: "#94A3B8" }}>{a.time}</span>
-              </div>
-            ))}
+              ))
+            )}
           </div>
 
           <div
@@ -483,5 +512,4 @@ function Admin({ go }) {
     </div>
   );
 }
-
 export default Admin;

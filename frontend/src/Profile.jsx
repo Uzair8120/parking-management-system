@@ -1,17 +1,76 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { supabase } from "./supabase";
 
 function Profile({ go }) {
-  const [name, setName] = useState("Uzair Tufail");
-  const [email, setEmail] = useState("uzaittufail@example.com");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState({ total: 0, active: 0, flagged: 0 });
+  const [memberSince, setMemberSince] = useState("2026");
 
-  const handleSave = () => {
-    alert(`Saved! Name: ${name}, Email: ${email}`);
+  // 1. Login user ka asli data lao + uski reports gino
+  useEffect(() => {
+    async function loadProfile() {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) {
+        setLoading(false);
+        return;
+      }
+
+      setEmail(user.email || "");
+      // Naam: pehle metadata se, warna email se
+      setName(
+        user.user_metadata?.full_name ||
+          user.user_metadata?.name ||
+          user.email?.split("@")[0] ||
+          "User",
+      );
+      if (user.created_at) {
+        setMemberSince(new Date(user.created_at).getFullYear().toString());
+      }
+
+      // Contribution - parking_spots se real count
+      const { data: spots } = await supabase.from("parking_spots").select("*");
+      if (spots) {
+        setStats({
+          total: spots.length,
+          active: spots.filter((s) => s.status !== "Full").length,
+          flagged: 0, // abhi flags ka column nahi hai, isliye 0
+        });
+      }
+      setLoading(false);
+    }
+    loadProfile();
+  }, []);
+
+  const handleSave = async () => {
+    const { error } = await supabase.auth.updateUser({
+      data: { full_name: name, name: name },
+    });
+    if (error) alert("Error: " + error.message);
+    else alert(`Saved! Name: ${name}`);
   };
 
-  const handleLogout = () => {
-    alert("Logged out! Backend me yahan logout hoga.");
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
     go("login");
   };
+
+  if (loading)
+    return (
+      <p style={{ textAlign: "center", padding: 40 }}>Loading profile...</p>
+    );
+
+  const initials = name
+    ? name
+        .split(" ")
+        .map((n) => n[0])
+        .join("")
+        .toUpperCase()
+        .slice(0, 2)
+    : "U";
 
   return (
     <div style={{ fontFamily: "Inter, sans-serif" }}>
@@ -26,7 +85,6 @@ function Profile({ go }) {
           padding: "18px 22px 12px 22px",
         }}
       >
-        {/* TOP BAR - MEHAK KHATAM, Uzair LAGA DIYA */}
         <div
           style={{
             display: "flex",
@@ -89,13 +147,12 @@ function Profile({ go }) {
                 fontWeight: 700,
               }}
             >
-              U
+              {initials[0] || "U"}
             </span>
-            <span style={{ fontSize: 10, fontWeight: 600 }}>Uzair ▼</span>
+            <span style={{ fontSize: 10, fontWeight: 600 }}>{name} ▼</span>
           </div>
         </div>
 
-        {/* TABS */}
         <div
           style={{
             display: "flex",
@@ -129,7 +186,6 @@ function Profile({ go }) {
           </span>
         </div>
 
-        {/* HEADER */}
         <div style={{ textAlign: "left", marginBottom: 14 }}>
           <h2 style={{ fontSize: 17, fontWeight: 800, margin: "0 0 2px 0" }}>
             Profile
@@ -139,9 +195,7 @@ function Profile({ go }) {
           </p>
         </div>
 
-        {/* MAIN - 2 BOX */}
         <div style={{ display: "flex", gap: 14 }}>
-          {/* LEFT - PHOTO BOX */}
           <div
             style={{
               width: 200,
@@ -167,7 +221,7 @@ function Profile({ go }) {
                 margin: "0 auto",
               }}
             >
-              UT
+              {initials}
             </div>
             <b style={{ fontSize: 12, display: "block", marginTop: 8 }}>
               {name}
@@ -187,11 +241,10 @@ function Profile({ go }) {
               ● Contributor
             </span>
             <p style={{ fontSize: 8, color: "#94A3B8", marginTop: 10 }}>
-              Member since 2026
+              Member since {memberSince}
             </p>
           </div>
 
-          {/* RIGHT - ACCOUNT DETAILS */}
           <div
             style={{
               flex: 1,
@@ -235,7 +288,7 @@ function Profile({ go }) {
                 </label>
                 <input
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  disabled
                   style={{
                     width: "100%",
                     padding: "8px 10px",
@@ -244,8 +297,15 @@ function Profile({ go }) {
                     fontSize: 11,
                     marginTop: 4,
                     outline: "none",
+                    background: "#F8FAFC",
+                    color: "#64748B",
                   }}
                 />
+                <p
+                  style={{ fontSize: 8, color: "#94A3B8", margin: "4px 0 0 0" }}
+                >
+                  Email cannot be changed from here
+                </p>
               </div>
             </div>
             <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
@@ -282,7 +342,6 @@ function Profile({ go }) {
           </div>
         </div>
 
-        {/* CONTRIBUTION - PIC WALE NUMBERS */}
         <div
           style={{
             border: "1px solid #F1F5F9",
@@ -294,19 +353,19 @@ function Profile({ go }) {
           <b style={{ fontSize: 12 }}>Your contribution</b>
           <div style={{ display: "flex", gap: 20, marginTop: 12 }}>
             <div style={{ flex: 1, textAlign: "left" }}>
-              <b style={{ fontSize: 20, color: "#2563EB" }}>12</b>
+              <b style={{ fontSize: 20, color: "#2563EB" }}>{stats.total}</b>
               <p style={{ fontSize: 9, color: "#64748B", margin: "2px 0 0 0" }}>
                 Reports submitted
               </p>
             </div>
             <div style={{ flex: 1, textAlign: "left" }}>
-              <b style={{ fontSize: 20, color: "#2563EB" }}>4</b>
+              <b style={{ fontSize: 20, color: "#2563EB" }}>{stats.active}</b>
               <p style={{ fontSize: 9, color: "#64748B", margin: "2px 0 0 0" }}>
                 Active now
               </p>
             </div>
             <div style={{ flex: 1, textAlign: "left" }}>
-              <b style={{ fontSize: 20, color: "#2563EB" }}>1</b>
+              <b style={{ fontSize: 20, color: "#2563EB" }}>{stats.flagged}</b>
               <p style={{ fontSize: 9, color: "#64748B", margin: "2px 0 0 0" }}>
                 Flagged
               </p>
@@ -325,7 +384,6 @@ function Profile({ go }) {
           ParkingSpotter reports show community availability only. Spots are not
           reserved or guaranteed. Local rules apply.
         </p>
-
         <div
           style={{
             display: "flex",
@@ -344,5 +402,4 @@ function Profile({ go }) {
     </div>
   );
 }
-
 export default Profile;

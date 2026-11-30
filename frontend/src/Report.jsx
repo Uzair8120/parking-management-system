@@ -13,18 +13,21 @@ function Report({ go, onAdd }) {
   const [pinLeft, setPinLeft] = useState(48);
   const [userName, setUserName] = useState("Guest");
 
+  // Login user ka naam lao - display_name se
   useEffect(() => {
     async function getUser() {
       const {
         data: { user },
       } = await supabase.auth.getUser();
-      if (user)
+      if (user) {
         setUserName(
-          user.user_metadata?.full_name ||
+          user.user_metadata?.display_name ||
+            user.user_metadata?.full_name ||
             user.user_metadata?.name ||
             user.email?.split("@")[0] ||
             "User",
         );
+      }
     }
     getUser();
   }, []);
@@ -47,15 +50,19 @@ function Report({ go, onAdd }) {
     setLoading(true);
     setMsg("");
     const title = note ? note : `Spot at ${lat}, ${lng}`;
+
+    // Login user nikalo - display_name se
     const {
       data: { user },
     } = await supabase.auth.getUser();
     const reporterName =
+      user?.user_metadata?.display_name ||
       user?.user_metadata?.full_name ||
       user?.user_metadata?.name ||
       user?.email?.split("@")[0] ||
       "Guest";
 
+    // Supabase me SAVE - NAAM KE SAATH
     const { data, error } = await supabase.from("parking_spots").insert([
       {
         title: title,
@@ -86,6 +93,7 @@ function Report({ go, onAdd }) {
         note: note,
         reporter_name: reporterName,
       });
+
     setMsg(
       `Report submitted by ${reporterName}! ${status} at ${lat}, ${lng} 🎉`,
     );
@@ -178,6 +186,7 @@ function Report({ go, onAdd }) {
             <span style={{ fontSize: 10, fontWeight: 600 }}>{userName} ▼</span>
           </div>
         </div>
+
         <h2
           style={{
             fontSize: 17,
@@ -199,6 +208,7 @@ function Report({ go, onAdd }) {
           Tap the map to place the pin where you see an open space. Reporting as{" "}
           <b>{userName}</b>
         </p>
+
         <div style={{ display: "flex", gap: 16, alignItems: "stretch" }}>
           <div
             style={{
@@ -294,6 +304,7 @@ function Report({ go, onAdd }) {
               📍 Selected location: {lat}, {lng}
             </div>
           </div>
+
           <div
             style={{
               width: 300,
@@ -518,4 +529,5 @@ function Report({ go, onAdd }) {
     </div>
   );
 }
+
 export default Report;

@@ -170,9 +170,7 @@ function App() {
         {page === "signup" && <Signup go={go} onLogin={handleLogin} />}
         {page === "login" && <Login go={go} onLogin={handleLogin} />}
         {page === "report" && <Report go={go} onAdd={addReport} user={user} />}
-        {page === "myreports" && (
-          <MyReports go={go} reports={reports} user={user} />
-        )}
+        {page === "myreports" && <MyReports go={go} user={user} />}
         {page === "profile" && (
           <Profile go={go} user={user} onLogout={handleLogout} />
         )}

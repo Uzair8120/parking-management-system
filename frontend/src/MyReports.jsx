@@ -1,51 +1,68 @@
 import { useState, useEffect } from "react";
 import { supabase } from "./supabase";
 
-function MyReports({ go }) {
+function MyReports({ go, user }) {
   const [filter, setFilter] = useState("All reports");
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [userName, setUserName] = useState("Guest");
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
+
+  // App.jsx se user lo, nahi to localStorage se
+  const currentUser =
+    user ||
+    (() => {
+      try {
+        return JSON.parse(localStorage.getItem("parking_user") || "null");
+      } catch {
+        return null;
+      }
+    })();
+  const userName =
+    currentUser?.name || currentUser?.email?.split("@")[0] || "Guest";
+  const isLoggedIn = !!currentUser;
 
   useEffect(() => {
     async function loadMyReports() {
-      // 1. Pehle login user nikalo
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-
-      if (!user) {
-        setIsLoggedIn(false);
+      if (!currentUser) {
         setLoading(false);
         return;
       }
 
-      setIsLoggedIn(true);
-      setUserName(
-        user.user_metadata?.display_name ||
-          user.user_metadata?.full_name ||
-          user.user_metadata?.name ||
-          user.email?.split("@")[0] ||
-          "User",
-      );
-
-      // 2. SIRF ISI USER KI REPORTS LAO - YEHI MAIN CHANGE HAI
+      // SIRF MERI REPORTS - 3 tareeqe se match karo taake koi miss na ho
       const { data, error } = await supabase
         .from("parking_spots")
         .select("*")
-        .eq("user_id", user.id)
         .order("created_at", { ascending: false });
-
       if (error) console.log("MyReports Error:", error.message);
 
-      if (!error && data) {
-        const mapped = data.map((r) => ({
+      if (data) {
+        const mine = data.filter(
+          (r) =>
+            (r.user_id && currentUser.id && r.user_id === currentUser.id) ||
+            (r.reporter_email &&
+              currentUser.email &&
+              r.reporter_email === currentUser.email) ||
+            (r.reporter_name &&
+              currentUser.name &&
+              r.reporter_name.toLowerCase() ===
+                currentUser.name.toLowerCase()) ||
+            (r.reporter_name &&
+              currentUser.email &&
+              r.reporter_name.toLowerCase() ===
+                currentUser.email.split("@")[0].toLowerCase()),
+        );
+        const mapped = mine.map((r) => ({
           id: r.id,
           location:
             r.title || r.name || r.location || `Spot at ${r.lat}, ${r.lng}`,
-          reporter: r.reporter_name || "Guest",
-          status: r.status === "Full" ? "Hidden" : "Available",
+          reporter: r.reporter_name || userName,
+          // Asal status rakho, Full ko Hidden mat banao
+          status:
+            r.status === "hidden"
+              ? "Hidden"
+              : r.status === "Gone"
+                ? "Withdrawn"
+                : "Available",
+          rawStatus: r.status,
           time: r.created_at
             ? new Date(r.created_at).toLocaleString()
             : "Just now",
@@ -64,13 +81,20 @@ function MyReports({ go }) {
       : reports.filter((r) => r.status === filter);
 
   const handleWithdraw = async (id) => {
-    if (!window.confirm("Withdraw this report?")) return;
-    await supabase.from("parking_spots").delete().eq("id", id);
-    setReports(reports.filter((r) => r.id !== id));
+    if (!window.confirm("Withdraw this report? Ye Gone ho jayega.")) return;
+    await supabase
+      .from("parking_spots")
+      .update({ status: "Gone" })
+      .eq("id", id);
+    setReports(
+      reports.map((r) =>
+        r.id === id ? { ...r, status: "Withdrawn", rawStatus: "Gone" } : r,
+      ),
+    );
   };
 
   const handleEdit = (location) => {
-    alert(`Edit: ${location}`);
+    alert(`Edit: ${location} - Abhi Report page se naya report karo`);
   };
 
   const counts = {
@@ -104,7 +128,6 @@ function MyReports({ go }) {
       </p>
     );
 
-  // Agar login nahi hai to ye dikhao
   if (!isLoggedIn) {
     return (
       <div
@@ -343,8 +366,17 @@ function MyReports({ go }) {
                     padding: "3px 8px",
                     borderRadius: 20,
                     background:
-                      r.status === "Available" ? "#DCFCE7" : "#FEE2E2",
-                    color: r.status === "Available" ? "#15803D" : "#DC2626",
+                      r.status === "Available"
+                        ? "#DCFCE7"
+                        : r.status === "Hidden"
+                          ? "#FEE2E2"
+                          : "#F1F5F9",
+                    color:
+                      r.status === "Available"
+                        ? "#15803D"
+                        : r.status === "Hidden"
+                          ? "#DC2626"
+                          : "#64748B",
                   }}
                 >
                   ● {r.status}

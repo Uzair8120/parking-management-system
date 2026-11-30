@@ -1,9 +1,84 @@
-function Home({ go }) {
+import { useState, useEffect } from "react";
+import { supabase } from "./supabase";
+
+function Home({ go, onSelectSpot }) {
+  const [dbSpots, setDbSpots] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  // Supabase se LIVE spots
+  useEffect(() => {
+    const fetchSpots = async () => {
+      const { data, error } = await supabase
+        .from("parking_spots")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(3);
+      if (!error && data) setDbSpots(data);
+      setLoading(false);
+    };
+    fetchSpots();
+  }, []);
+
+  const timeAgo = (dateStr) => {
+    if (!dateStr) return "Just now";
+    const diff = Date.now() - new Date(dateStr).getTime();
+    const mins = Math.floor(diff / 60000);
+    if (mins < 1) return "Just now";
+    if (mins < 60) return `${mins} min`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return `${hrs} hr`;
+    return `${Math.floor(hrs / 24)} day`;
+  };
+
+  // Default jab DB khali ho
+  const defaultSpots = [
+    {
+      title: "Main Bazaar, Khuiratta",
+      location: "Main Bazaar, Khuiratta",
+      reporter_name: "Uzair",
+      created_at: new Date().toISOString(),
+      lat: "33.3600",
+      lng: "74.0270",
+    },
+    {
+      title: "College Road, Khuiratta",
+      location: "College Road, Khuiratta",
+      reporter_name: "Uzair",
+      created_at: new Date().toISOString(),
+      lat: "33.3610",
+      lng: "74.0280",
+    },
+    {
+      title: "Kotli Road, Khuiratta",
+      location: "Kotli Road, Khuiratta",
+      reporter_name: "Guest",
+      created_at: new Date().toISOString(),
+      lat: "33.3620",
+      lng: "74.0290",
+    },
+  ];
+
+  const spots = dbSpots.length > 0 ? dbSpots : defaultSpots;
+  const topSpot = spots[0];
+
+  const openSpot = (s) => {
+    if (!onSelectSpot) {
+      go("explore");
+      return;
+    }
+    onSelectSpot({
+      name: s.title || s.location,
+      dist: `${s.location} • Free`,
+      time: timeAgo(s.created_at),
+      reporter_name: s.reporter_name || "Guest",
+      lat: s.lat || "33.3600",
+      lng: s.lng || "74.0270",
+    });
+    go("spot");
+  };
+
   return (
     <div style={{ fontFamily: "Inter, sans-serif" }}>
-      {/* TOP TITLE - Pic jaisa */}
-
-      {/* WHITE CARD - Pic jaisa */}
       <div
         style={{
           maxWidth: 1050,
@@ -14,7 +89,7 @@ function Home({ go }) {
           boxShadow: "0 10px 30px rgba(0,0,0,0.06)",
         }}
       >
-        {/* NAVBAR - Pic jaisa chota */}
+        {/* NAVBAR */}
         <div
           style={{
             display: "flex",
@@ -80,7 +155,7 @@ function Home({ go }) {
           </div>
         </div>
 
-        {/* HERO - Pic jaisa halka orange */}
+        {/* HERO */}
         <div
           style={{
             background: "#FFF7ED",
@@ -92,7 +167,6 @@ function Home({ go }) {
             alignItems: "center",
           }}
         >
-          {/* LEFT - Pic jaisa */}
           <div style={{ flex: 1 }}>
             <span
               style={{
@@ -164,7 +238,7 @@ function Home({ go }) {
             </p>
           </div>
 
-          {/* RIGHT - MAP - Pic jaisa, lekin ASLI map */}
+          {/* RIGHT - LIVE MAP CARD */}
           <div
             style={{
               flex: 1.1,
@@ -178,7 +252,7 @@ function Home({ go }) {
           >
             <iframe
               title="map"
-              src="https://www.google.com/maps?q=Khuiratta, Azad Kashmir&z=14&output=embed"
+              src={`https://www.google.com/maps?q=${topSpot.lat || "33.3600"},${topSpot.lng || "74.0270"}&z=14&output=embed`}
               style={{
                 width: "100%",
                 height: "100%",
@@ -187,8 +261,8 @@ function Home({ go }) {
               }}
               loading="lazy"
             />
-            {/* Pic wala card */}
             <div
+              onClick={() => openSpot(topSpot)}
               style={{
                 position: "absolute",
                 left: 10,
@@ -201,10 +275,15 @@ function Home({ go }) {
                 justifyContent: "space-between",
                 alignItems: "center",
                 boxShadow: "0 4px 12px rgba(0,0,0,0.08)",
+                cursor: "pointer",
               }}
             >
               <div>
-                <b style={{ fontSize: 11 }}>Open - 120m away</b>
+                <b style={{ fontSize: 11 }}>
+                  {loading
+                    ? "Loading live spot..."
+                    : `Open - ${topSpot.title || topSpot.location}`}
+                </b>
                 <p
                   style={{
                     fontSize: 10,
@@ -212,7 +291,8 @@ function Home({ go }) {
                     margin: "2px 0 0 0",
                   }}
                 >
-                  Reported 2 min ago
+                  Reported {timeAgo(topSpot.created_at)} ago • 👤 by{" "}
+                  {topSpot.reporter_name || "Guest"}
                 </p>
               </div>
               <span
@@ -231,7 +311,7 @@ function Home({ go }) {
           </div>
         </div>
 
-        {/* 3 BOXES - Pic jaise chote */}
+        {/* 3 BOXES */}
         <div style={{ display: "flex", gap: 12, marginTop: 14 }}>
           {[
             [
@@ -284,6 +364,101 @@ function Home({ go }) {
           ))}
         </div>
 
+        {/* LIVE SPOTS LIST - NAYA */}
+        <div style={{ marginTop: 16 }}>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+            }}
+          >
+            <b style={{ fontSize: 13, color: "#0F172A" }}>
+              🔴 Live near Khuiratta {loading ? "" : `• ${spots.length}`}
+            </b>
+            <span
+              onClick={() => go("explore")}
+              style={{
+                fontSize: 10,
+                color: "#2563EB",
+                fontWeight: 700,
+                cursor: "pointer",
+              }}
+            >
+              See all →
+            </span>
+          </div>
+          <div style={{ display: "flex", gap: 12, marginTop: 10 }}>
+            {spots.map((s, i) => (
+              <div
+                key={i}
+                onClick={() => openSpot(s)}
+                style={{
+                  flex: 1,
+                  border: "1px solid #E2E8F0",
+                  borderRadius: 10,
+                  padding: "10px 12px",
+                  cursor: "pointer",
+                  background: "#fff",
+                }}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                  }}
+                >
+                  <b style={{ fontSize: 11, color: "#0F172A" }}>
+                    {s.title || s.location}
+                  </b>
+                  <span
+                    style={{
+                      background: "#DCFCE7",
+                      color: "#15803D",
+                      fontSize: 8,
+                      fontWeight: 800,
+                      padding: "3px 7px",
+                      borderRadius: 20,
+                    }}
+                  >
+                    ● {timeAgo(s.created_at)}
+                  </span>
+                </div>
+                <p
+                  style={{
+                    fontSize: 10,
+                    color: "#64748B",
+                    margin: "4px 0 0 0",
+                  }}
+                >
+                  {s.location} • Free
+                </p>
+                <p
+                  style={{
+                    fontSize: 9,
+                    color: "#2563EB",
+                    margin: "4px 0 0 0",
+                    fontWeight: 600,
+                  }}
+                >
+                  👤 by {s.reporter_name || "Guest"}
+                </p>
+                <p
+                  style={{
+                    fontSize: 10,
+                    color: "#2563EB",
+                    fontWeight: 700,
+                    margin: "6px 0 0 0",
+                  }}
+                >
+                  View details →
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+
         <p
           style={{
             fontSize: 9,
@@ -295,8 +470,6 @@ function Home({ go }) {
           ParkingSpotter helps you spot possible availability only. Spots are
           not reserved or guaranteed to stay free.
         </p>
-
-        {/* FOOTER - Pic jaisa */}
         <div
           style={{
             display: "flex",
@@ -315,5 +488,4 @@ function Home({ go }) {
     </div>
   );
 }
-
 export default Home;

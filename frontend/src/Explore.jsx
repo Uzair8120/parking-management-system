@@ -8,7 +8,6 @@ function Explore({ go, onSelectSpot, reports }) {
   const [dbSpots, setDbSpots] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // Supabase se spots lao
   useEffect(() => {
     const fetchSpots = async () => {
       const { data, error } = await supabase
@@ -35,7 +34,6 @@ function Explore({ go, onSelectSpot, reports }) {
     return `${Math.floor(hrs / 24)} day`;
   };
 
-  // Agar App.jsx se reports aayi hain to wohi dikhao, warna purani wali
   const defaultSpots = [
     [
       "Main Bazaar, Khuiratta",
@@ -44,6 +42,8 @@ function Explore({ go, onSelectSpot, reports }) {
       "#DCFCE7",
       "#15803D",
       "Uzair",
+      "33.3600",
+      "74.0270",
     ],
     [
       "College Road, Khuiratta",
@@ -52,6 +52,8 @@ function Explore({ go, onSelectSpot, reports }) {
       "#DCFCE7",
       "#15803D",
       "Guest",
+      "33.3610",
+      "74.0280",
     ],
     [
       "Kotli Road, Khuiratta",
@@ -60,6 +62,8 @@ function Explore({ go, onSelectSpot, reports }) {
       "#FEF3C7",
       "#92400E",
       "Guest",
+      "33.3620",
+      "74.0290",
     ],
     [
       "Hospital Road, Khuiratta",
@@ -68,10 +72,11 @@ function Explore({ go, onSelectSpot, reports }) {
       "#F1F5F9",
       "#475569",
       "Guest",
+      "33.3630",
+      "74.0300",
     ],
   ];
 
-  // 1. Pehle reports (Report page se), 2. Phir Supabase wale, 3. Phir default
   let spots = defaultSpots;
 
   if (reports && reports.length > 0) {
@@ -86,7 +91,16 @@ function Explore({ go, onSelectSpot, reports }) {
         bg = "#F1F5F9";
         color = "#475569";
       }
-      return [r.name, r.dist, r.time, bg, color, r.reporter_name || "Guest"];
+      return [
+        r.name,
+        r.dist,
+        r.time,
+        bg,
+        color,
+        r.reporter_name || "Guest",
+        r.lat || "33.3600",
+        r.lng || "74.0270",
+      ];
     });
   } else if (dbSpots.length > 0) {
     spots = dbSpots.map((s) => {
@@ -97,11 +111,12 @@ function Explore({ go, onSelectSpot, reports }) {
         "#DCFCE7",
         "#15803D",
         s.reporter_name || "Guest",
+        s.lat || "33.3600",
+        s.lng || "74.0270",
       ];
     });
   }
 
-  // Search filter - naam se bhi search hoga
   const filteredSpots = spots.filter(
     ([name, dist, time, bg, color, reporter]) =>
       (name + " " + (reporter || ""))
@@ -109,11 +124,21 @@ function Explore({ go, onSelectSpot, reports }) {
         .includes(search.toLowerCase()),
   );
 
-  const openSpot = (index) => {
-    const s = spots[index];
-    onSelectSpot({ name: s[0], dist: s[1], time: s[2], reporter_name: s[5] });
+  // FIXED: Ab filtered wali list se hi spot uthayega, galat index nahi
+  const openSpot = (spotArray) => {
+    const s = spotArray;
+    onSelectSpot({
+      name: s[0],
+      dist: s[1],
+      time: s[2],
+      reporter_name: s[5],
+      lat: s[6],
+      lng: s[7],
+    });
     go("spot");
   };
+
+  const selectedSpot = filteredSpots[selected] || filteredSpots[0] || spots[0];
 
   return (
     <div style={{ fontFamily: "Inter, sans-serif" }}>
@@ -127,7 +152,6 @@ function Explore({ go, onSelectSpot, reports }) {
           boxShadow: "0 10px 30px rgba(0,0,0,0.06)",
         }}
       >
-        {/* NAVBAR */}
         <div
           style={{
             display: "flex",
@@ -212,7 +236,6 @@ function Explore({ go, onSelectSpot, reports }) {
         </div>
 
         <div style={{ display: "flex", gap: 12, marginTop: 16 }}>
-          {/* LEFT SIDE */}
           <div style={{ width: 250, flexShrink: 0 }}>
             <b style={{ fontSize: 14, color: "#0F172A" }}>Parking near you</b>
             <p
@@ -222,7 +245,6 @@ function Explore({ go, onSelectSpot, reports }) {
                 ? "Loading spots..."
                 : "Find a report, check how old it is."}
             </p>
-
             <b style={{ fontSize: 10, color: "#0F172A" }}>Area</b>
             <div
               style={{
@@ -238,7 +260,10 @@ function Explore({ go, onSelectSpot, reports }) {
               <span style={{ fontSize: 11 }}>🔍</span>
               <input
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setSelected(0);
+                }}
                 placeholder="Search street, place or reporter..."
                 style={{
                   border: "none",
@@ -260,7 +285,6 @@ function Explore({ go, onSelectSpot, reports }) {
             >
               📍 Use my current location
             </p>
-
             <b
               style={{
                 fontSize: 10,
@@ -290,7 +314,6 @@ function Explore({ go, onSelectSpot, reports }) {
                 </span>
               ))}
             </div>
-
             <b
               style={{
                 fontSize: 10,
@@ -309,8 +332,9 @@ function Explore({ go, onSelectSpot, reports }) {
                 marginTop: 6,
               }}
             >
-              {filteredSpots.map(
-                ([name, dist, time, bg, color, reporter], index) => (
+              {filteredSpots.map((spot, index) => {
+                const [name, dist, time, bg, color, reporter] = spot;
+                return (
                   <div
                     key={name + index}
                     onClick={() => setSelected(index)}
@@ -356,7 +380,6 @@ function Explore({ go, onSelectSpot, reports }) {
                     >
                       {dist}
                     </p>
-                    {/* YE NAYA HAI - BY NAME */}
                     <p
                       style={{
                         fontSize: 9,
@@ -371,7 +394,7 @@ function Explore({ go, onSelectSpot, reports }) {
                       <p
                         onClick={(e) => {
                           e.stopPropagation();
-                          openSpot(index);
+                          openSpot(spot);
                         }}
                         style={{
                           fontSize: 10,
@@ -384,12 +407,11 @@ function Explore({ go, onSelectSpot, reports }) {
                       </p>
                     )}
                   </div>
-                ),
-              )}
+                );
+              })}
             </div>
           </div>
 
-          {/* RIGHT SIDE - KHUIRATTA CITY MAP */}
           <div
             style={{
               flex: 1,
@@ -411,7 +433,6 @@ function Explore({ go, onSelectSpot, reports }) {
                 inset: 0,
               }}
             />
-
             <div
               style={{
                 position: "absolute",
@@ -428,101 +449,33 @@ function Explore({ go, onSelectSpot, reports }) {
             >
               ● Live - {spots.length} in area
             </div>
-
-            <div
-              onClick={() => setSelected(0)}
-              style={{
-                position: "absolute",
-                top: "30%",
-                left: "35%",
-                background: selected === 0 ? "#2563EB" : "#16A34A",
-                color: "#fff",
-                width: 26,
-                height: 26,
-                borderRadius: "50%",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: 11,
-                fontWeight: 800,
-                border: "2px solid #fff",
-                boxShadow: "0 2px 6px rgba(0,0,0,0.3)",
-                cursor: "pointer",
-                zIndex: 2,
-              }}
-            >
-              P
-            </div>
-            <div
-              onClick={() => setSelected(1)}
-              style={{
-                position: "absolute",
-                top: "55%",
-                left: "60%",
-                background: selected === 1 ? "#2563EB" : "#16A34A",
-                color: "#fff",
-                width: 26,
-                height: 26,
-                borderRadius: "50%",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: 11,
-                fontWeight: 800,
-                border: "2px solid #fff",
-                cursor: "pointer",
-                zIndex: 2,
-              }}
-            >
-              P
-            </div>
-            <div
-              onClick={() => setSelected(2)}
-              style={{
-                position: "absolute",
-                top: "70%",
-                left: "45%",
-                background: selected === 2 ? "#2563EB" : "#D97706",
-                color: "#fff",
-                width: 26,
-                height: 26,
-                borderRadius: "50%",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: 11,
-                fontWeight: 800,
-                border: "2px solid #fff",
-                cursor: "pointer",
-                zIndex: 2,
-              }}
-            >
-              P
-            </div>
-            <div
-              onClick={() => setSelected(3)}
-              style={{
-                position: "absolute",
-                top: "72%",
-                left: "78%",
-                background: selected === 3 ? "#2563EB" : "#64748B",
-                color: "#fff",
-                width: 26,
-                height: 26,
-                borderRadius: "50%",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: 11,
-                fontWeight: 800,
-                border: "2px solid #fff",
-                cursor: "pointer",
-                zIndex: 2,
-              }}
-            >
-              P
-            </div>
-
+            {[0, 1, 2, 3].map((i) => (
+              <div
+                key={i}
+                onClick={() => setSelected(i)}
+                style={{
+                  position: "absolute",
+                  top: ["30%", "55%", "70%", "72%"][i],
+                  left: ["35%", "60%", "45%", "78%"][i],
+                  background: selected === i ? "#2563EB" : "#16A34A",
+                  color: "#fff",
+                  width: 26,
+                  height: 26,
+                  borderRadius: "50%",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontSize: 11,
+                  fontWeight: 800,
+                  border: "2px solid #fff",
+                  boxShadow: "0 2px 6px rgba(0,0,0,0.3)",
+                  cursor: "pointer",
+                  zIndex: 2,
+                }}
+              >
+                P
+              </div>
+            ))}
             <div
               style={{
                 position: "absolute",
@@ -537,15 +490,14 @@ function Explore({ go, onSelectSpot, reports }) {
               }}
             >
               <b style={{ fontSize: 11, color: "#0F172A" }}>
-                {spots[selected] ? spots[selected][0] : ""}
+                {selectedSpot ? selectedSpot[0] : ""}
               </b>
               <p
                 style={{ fontSize: 9, color: "#64748B", margin: "2px 0 6px 0" }}
               >
-                {spots[selected] ? spots[selected][1] : ""} • reported{" "}
-                {spots[selected] ? spots[selected][2] : ""} ago
+                {selectedSpot ? selectedSpot[1] : ""} • reported{" "}
+                {selectedSpot ? selectedSpot[2] : ""} ago
               </p>
-              {/* MAP POPUP ME BHI NAAM */}
               <p
                 style={{
                   fontSize: 9,
@@ -554,10 +506,10 @@ function Explore({ go, onSelectSpot, reports }) {
                   fontWeight: 600,
                 }}
               >
-                👤 by {spots[selected] ? spots[selected][5] : "Guest"}
+                👤 by {selectedSpot ? selectedSpot[5] : "Guest"}
               </p>
               <span
-                onClick={() => openSpot(selected)}
+                onClick={() => openSpot(selectedSpot)}
                 style={{
                   fontSize: 10,
                   color: "#2563EB",
@@ -568,7 +520,6 @@ function Explore({ go, onSelectSpot, reports }) {
                 View details →
               </span>
             </div>
-
             <div
               style={{
                 position: "absolute",
@@ -592,7 +543,6 @@ function Explore({ go, onSelectSpot, reports }) {
             </div>
           </div>
         </div>
-
         <div
           style={{
             display: "flex",
@@ -611,5 +561,4 @@ function Explore({ go, onSelectSpot, reports }) {
     </div>
   );
 }
-
 export default Explore;

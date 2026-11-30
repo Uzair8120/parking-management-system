@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { supabase } from "./supabase";
 
 function Report({ go, onAdd }) {
@@ -11,19 +11,32 @@ function Report({ go, onAdd }) {
   const [loading, setLoading] = useState(false);
   const [pinTop, setPinTop] = useState(52);
   const [pinLeft, setPinLeft] = useState(48);
+  const [userName, setUserName] = useState("Guest");
 
-  // Map pe click karo to pin wahi move hoga + lat/lng change hoga
+  useEffect(() => {
+    async function getUser() {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (user)
+        setUserName(
+          user.user_metadata?.full_name ||
+            user.user_metadata?.name ||
+            user.email?.split("@")[0] ||
+            "User",
+        );
+    }
+    getUser();
+  }, []);
+
   const handleMapClick = (e) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const x = ((e.clientX - rect.left) / rect.width) * 100;
     const y = ((e.clientY - rect.top) / rect.height) * 100;
     setPinTop(y);
     setPinLeft(x);
-    // Khuiratta ke asli numbers
-    const newLat = (33.375 - (y / 100) * 0.03).toFixed(4);
-    const newLng = (74.005 + (x / 100) * 0.045).toFixed(4);
-    setLat(newLat);
-    setLng(newLng);
+    setLat((33.375 - (y / 100) * 0.03).toFixed(4));
+    setLng((74.005 + (x / 100) * 0.045).toFixed(4));
   };
 
   const handleSubmit = async () => {
@@ -31,13 +44,18 @@ function Report({ go, onAdd }) {
       setMsg("Please tap the map to place the pin!");
       return;
     }
-
     setLoading(true);
     setMsg("");
-
     const title = note ? note : `Spot at ${lat}, ${lng}`;
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    const reporterName =
+      user?.user_metadata?.full_name ||
+      user?.user_metadata?.name ||
+      user?.email?.split("@")[0] ||
+      "Guest";
 
-    // 1. Supabase me SAVE karo - REAL WALA KAAM
     const { data, error } = await supabase.from("parking_spots").insert([
       {
         title: title,
@@ -46,29 +64,31 @@ function Report({ go, onAdd }) {
         description: `${status} - ${time} - ${note}`,
         lat: parseFloat(lat),
         lng: parseFloat(lng),
+        user_id: user ? user.id : null,
+        reporter_name: reporterName,
       },
     ]);
 
     setLoading(false);
-
     if (error) {
       setMsg("Error: " + error.message);
       return;
     }
 
-    // 2. Purana wala local bhi chalta rahe
-    const newReport = {
-      name: title,
-      dist: "Just now • " + status,
-      time: time,
-      lat: lat,
-      lng: lng,
-      status: status,
-      note: note,
-    };
-    if (onAdd) onAdd(newReport);
-
-    setMsg(`Report submitted! ${status} at ${lat}, ${lng} 🎉`);
+    if (onAdd)
+      onAdd({
+        name: title,
+        dist: "Just now • " + status,
+        time: time,
+        lat: lat,
+        lng: lng,
+        status: status,
+        note: note,
+        reporter_name: reporterName,
+      });
+    setMsg(
+      `Report submitted by ${reporterName}! ${status} at ${lat}, ${lng} 🎉`,
+    );
     setTimeout(() => go("explore"), 1200);
   };
 
@@ -85,7 +105,6 @@ function Report({ go, onAdd }) {
           padding: "18px 22px 12px 22px",
         }}
       >
-        {/* TOP BAR - PIC JAISA */}
         <div
           style={{
             display: "flex",
@@ -156,10 +175,9 @@ function Report({ go, onAdd }) {
             >
               M
             </span>
-            <span style={{ fontSize: 10, fontWeight: 600 }}>Uzair ▼</span>
+            <span style={{ fontSize: 10, fontWeight: 600 }}>{userName} ▼</span>
           </div>
         </div>
-
         <h2
           style={{
             fontSize: 17,
@@ -178,11 +196,10 @@ function Report({ go, onAdd }) {
             textAlign: "left",
           }}
         >
-          Tap the map to place the pin where you see an open space.
+          Tap the map to place the pin where you see an open space. Reporting as{" "}
+          <b>{userName}</b>
         </p>
-
         <div style={{ display: "flex", gap: 16, alignItems: "stretch" }}>
-          {/* LEFT - MAP */}
           <div
             style={{
               flex: 1.6,
@@ -262,48 +279,6 @@ function Report({ go, onAdd }) {
             <div
               style={{
                 position: "absolute",
-                right: 10,
-                bottom: 40,
-                display: "flex",
-                flexDirection: "column",
-                gap: 2,
-                pointerEvents: "none",
-              }}
-            >
-              <div
-                style={{
-                  background: "#fff",
-                  width: 22,
-                  height: 22,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  fontSize: 13,
-                  borderRadius: "4px 4px 0 0",
-                  border: "1px solid #E2E8F0",
-                }}
-              >
-                +
-              </div>
-              <div
-                style={{
-                  background: "#fff",
-                  width: 22,
-                  height: 22,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  fontSize: 13,
-                  borderRadius: "0 0 4px 4px",
-                  border: "1px solid #E2E8F0",
-                }}
-              >
-                −
-              </div>
-            </div>
-            <div
-              style={{
-                position: "absolute",
                 bottom: 10,
                 left: 10,
                 background: "#fff",
@@ -319,8 +294,6 @@ function Report({ go, onAdd }) {
               📍 Selected location: {lat}, {lng}
             </div>
           </div>
-
-          {/* RIGHT - SPOT DETAILS */}
           <div
             style={{
               width: 300,
@@ -339,7 +312,6 @@ function Report({ go, onAdd }) {
             >
               Share what you can see right now.
             </p>
-
             <div style={{ display: "flex", gap: 8 }}>
               <div style={{ flex: 1 }}>
                 <label
@@ -394,7 +366,6 @@ function Report({ go, onAdd }) {
                 />
               </div>
             </div>
-
             <label
               style={{
                 fontSize: 9,
@@ -426,7 +397,6 @@ function Report({ go, onAdd }) {
               <option>Free parking</option>
               <option>Paid parking</option>
             </select>
-
             <label
               style={{
                 fontSize: 9,
@@ -458,7 +428,6 @@ function Report({ go, onAdd }) {
               <option>30 minutes ago</option>
               <option>1 hour ago</option>
             </select>
-
             <label
               style={{
                 fontSize: 9,
@@ -485,7 +454,6 @@ function Report({ go, onAdd }) {
                 outline: "none",
               }}
             />
-
             {msg && (
               <p
                 style={{
@@ -501,7 +469,6 @@ function Report({ go, onAdd }) {
                 {msg}
               </p>
             )}
-
             <button
               onClick={handleSubmit}
               disabled={loading}
@@ -529,11 +496,10 @@ function Report({ go, onAdd }) {
                 margin: "8px 0 0 0",
               }}
             >
-              No sign-up needed to browse. Signing in lets you save reports.
+              Reporting as {userName}. No sign-up needed to browse.
             </p>
           </div>
         </div>
-
         <div
           style={{
             display: "flex",
@@ -552,5 +518,4 @@ function Report({ go, onAdd }) {
     </div>
   );
 }
-
 export default Report;

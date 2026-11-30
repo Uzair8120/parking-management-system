@@ -6,7 +6,6 @@ function MyReports({ go }) {
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // Database se SAARI reports lao - bina user filter ke
   useEffect(() => {
     async function loadMyReports() {
       const { data, error } = await supabase
@@ -14,15 +13,14 @@ function MyReports({ go }) {
         .select("*")
         .order("created_at", { ascending: false });
 
-      if (error) {
-        console.log("MyReports Error:", error.message);
-      }
+      if (error) console.log("MyReports Error:", error.message);
 
       if (!error && data) {
         const mapped = data.map((r) => ({
           id: r.id,
           location:
             r.title || r.name || r.location || `Spot at ${r.lat}, ${r.lng}`,
+          reporter: r.reporter_name || "Guest",
           status: r.status === "Full" ? "Hidden" : "Available",
           time: r.created_at
             ? new Date(r.created_at).toLocaleString()
@@ -267,6 +265,10 @@ function MyReports({ go }) {
             >
               <span style={{ flex: 2, fontWeight: 500, color: "#334155" }}>
                 📍 {r.location}
+                <br />
+                <span style={{ fontSize: 8, color: "#94A3B8" }}>
+                  by {r.reporter}
+                </span>
               </span>
               <span style={{ flex: 1 }}>
                 <span

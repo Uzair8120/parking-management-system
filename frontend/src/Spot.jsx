@@ -7,6 +7,7 @@ function Spot({ go, spot }) {
   // Agar spot se lat/lng aaye to wahi, warna Khuiratta City ka
   const lat = spot && spot.lat ? spot.lat : "33.3600";
   const lng = spot && spot.lng ? spot.lng : "74.0270";
+  const reporter = spot && spot.reporter_name ? spot.reporter_name : "Guest";
 
   const openDirections = () => {
     window.open(
@@ -119,6 +120,48 @@ function Spot({ go, spot }) {
             >
               {spot ? spot.name : "Main Bazaar, Khuiratta"}
             </h1>
+
+            {/* YE NAYA HAI - REPORTER CARD */}
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                marginTop: 10,
+                background: "#EFF6FF",
+                padding: "8px 10px",
+                borderRadius: 8,
+              }}
+            >
+              <span
+                style={{
+                  background: "#2563EB",
+                  color: "#fff",
+                  width: 28,
+                  height: 28,
+                  borderRadius: "50%",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontSize: 12,
+                  fontWeight: 800,
+                }}
+              >
+                {reporter.charAt(0).toUpperCase()}
+              </span>
+              <div>
+                <p style={{ fontSize: 10, color: "#64748B", margin: 0 }}>
+                  Reported by
+                </p>
+                <b style={{ fontSize: 12, color: "#0F172A" }}>{reporter}</b>
+              </div>
+              <span
+                style={{ marginLeft: "auto", fontSize: 9, color: "#64748B" }}
+              >
+                {spot ? spot.time : "2 min"} ago
+              </span>
+            </div>
+
             <div style={{ display: "flex", gap: 6, marginTop: 10 }}>
               <span
                 style={{
@@ -157,6 +200,10 @@ function Spot({ go, spot }) {
               <div style={{ display: "flex", justifyContent: "space-between" }}>
                 <span style={{ color: "#64748B" }}>Reported</span>
                 <b>{spot ? spot.time : "2 min"} ago</b>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <span style={{ color: "#64748B" }}>Reported by</span>
+                <b>👤 {reporter}</b>
               </div>
               <div style={{ display: "flex", justifyContent: "space-between" }}>
                 <span style={{ color: "#64748B" }}>Distance</span>

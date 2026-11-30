@@ -16,7 +16,6 @@ import SystemStates from "./SystemStates.jsx";
 function App() {
   const [page, setPage] = useState("home");
 
-  // JO LOGIN KAREGA USKA NAAM YAHAN AAYEGA
   const [user, setUser] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem("parking_user") || "null");
@@ -36,7 +35,6 @@ function App() {
 
   const [reports, setReports] = useState([]);
 
-  // Login hote hi user save karo
   const handleLogin = (loggedUser) => {
     setUser(loggedUser);
     localStorage.setItem("parking_user", JSON.stringify(loggedUser));
@@ -50,7 +48,6 @@ function App() {
   };
 
   const addReport = (newReport) => {
-    // Report me login wale ka naam laga do
     const withName = {
       ...newReport,
       reporter_name:
@@ -78,7 +75,6 @@ function App() {
         padding: 16,
       }}
     >
-      {/* OOPER LOGIN WALA NAME */}
       <div
         style={{
           maxWidth: 1050,
@@ -180,8 +176,8 @@ function App() {
         {page === "profile" && (
           <Profile go={go} user={user} onLogout={handleLogout} />
         )}
-        {page === "admin" && <Admin go={go} />}
-        {page === "moderation" && <Moderation go={go} />}
+        {page === "admin" && <Admin go={go} user={user} />}
+        {page === "moderation" && <Moderation go={go} user={user} />}
         {page === "empty" && <EmptyStates go={go} />}
         {page === "system" && <SystemStates go={go} />}
       </div>

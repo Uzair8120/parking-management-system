@@ -1,66 +1,118 @@
 import { useState, useEffect } from "react";
 import { supabase } from "./supabase";
 
-function Profile({ go }) {
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [loading, setLoading] = useState(true);
+function Profile({ go, user, onLogout }) {
+  const [name, setName] = useState(user?.name || "");
+  const [email, setEmail] = useState(user?.email || "");
+  const [loading, setLoading] = useState(!user);
   const [stats, setStats] = useState({ total: 0, active: 0, flagged: 0 });
   const [memberSince, setMemberSince] = useState("2026");
 
-  // 1. Login user ka asli data lao + uski reports gino
   useEffect(() => {
     async function loadProfile() {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) {
-        setLoading(false);
-        return;
+      let currentUser = user;
+      // Agar App se user nahi mila to Supabase se lo
+      if (!currentUser) {
+        const {
+          data: { user: supaUser },
+        } = await supabase.auth.getUser();
+        if (!supaUser) {
+          setLoading(false);
+          return;
+        }
+        currentUser = {
+          email: supaUser.email,
+          name:
+            supaUser.user_metadata?.full_name ||
+            supaUser.user_metadata?.name ||
+            supaUser.email?.split("@")[0] ||
+            "User",
+        };
+        setEmail(currentUser.email);
+        setName(currentUser.name);
+        if (supaUser.created_at)
+          setMemberSince(
+            new Date(supaUser.created_at).getFullYear().toString(),
+          );
+      } else {
+        setEmail(currentUser.email || "");
+        setName(currentUser.name || "");
       }
 
-      setEmail(user.email || "");
-      // Naam: pehle metadata se, warna email se
-      setName(
-        user.user_metadata?.full_name ||
-          user.user_metadata?.name ||
-          user.email?.split("@")[0] ||
-          "User",
-      );
-      if (user.created_at) {
-        setMemberSince(new Date(user.created_at).getFullYear().toString());
-      }
-
-      // Contribution - parking_spots se real count
+      // SIRF MERI REPORTS - reporter_name se filter
       const { data: spots } = await supabase.from("parking_spots").select("*");
       if (spots) {
+        const mine = spots.filter(
+          (s) =>
+            (s.reporter_name || "").toLowerCase() ===
+              (currentUser.name || "").toLowerCase() ||
+            (s.reporter_email || "") === currentUser.email,
+        );
         setStats({
-          total: spots.length,
-          active: spots.filter((s) => s.status !== "Full").length,
-          flagged: 0, // abhi flags ka column nahi hai, isliye 0
+          total: mine.length,
+          active: mine.filter(
+            (s) => s.status !== "hidden" && s.status !== "Gone",
+          ).length,
+          flagged: mine.filter((s) => s.status === "hidden").length,
         });
       }
       setLoading(false);
     }
     loadProfile();
-  }, []);
+  }, [user]);
 
   const handleSave = async () => {
+    if (!name.trim()) return alert("Name khali nahi ho sakta!");
     const { error } = await supabase.auth.updateUser({
       data: { full_name: name, name: name },
     });
-    if (error) alert("Error: " + error.message);
-    else alert(`Saved! Name: ${name}`);
+    if (error) return alert("Error: " + error.message);
+    // App.jsx ko bhi naya naam bata do taake ooper bhi badal jaye
+    const updated = { ...user, name: name.trim(), email };
+    localStorage.setItem("parking_user", JSON.stringify(updated));
+    alert(`Saved! Ab har jagah ${name} aayega`);
+    window.location.reload();
   };
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
-    go("login");
+    if (onLogout) onLogout();
+    else go("login");
   };
 
   if (loading)
     return (
       <p style={{ textAlign: "center", padding: 40 }}>Loading profile...</p>
+    );
+
+  if (!user && !email)
+    return (
+      <div
+        style={{
+          textAlign: "center",
+          padding: 40,
+          background: "#fff",
+          borderRadius: 18,
+          maxWidth: 1050,
+          margin: "0 auto",
+        }}
+      >
+        <h2>Please login first</h2>
+        <button
+          onClick={() => go("login")}
+          style={{
+            background: "#2563EB",
+            color: "#fff",
+            border: "none",
+            padding: "10px 20px",
+            borderRadius: 6,
+            cursor: "pointer",
+            fontWeight: 700,
+          }}
+        >
+          Log in
+        </button>
+      </div>
     );
 
   const initials = name
@@ -355,7 +407,7 @@ function Profile({ go }) {
             <div style={{ flex: 1, textAlign: "left" }}>
               <b style={{ fontSize: 20, color: "#2563EB" }}>{stats.total}</b>
               <p style={{ fontSize: 9, color: "#64748B", margin: "2px 0 0 0" }}>
-                Reports submitted
+                Reports submitted (sirf tumhari)
               </p>
             </div>
             <div style={{ flex: 1, textAlign: "left" }}>
@@ -367,7 +419,7 @@ function Profile({ go }) {
             <div style={{ flex: 1, textAlign: "left" }}>
               <b style={{ fontSize: 20, color: "#2563EB" }}>{stats.flagged}</b>
               <p style={{ fontSize: 9, color: "#64748B", margin: "2px 0 0 0" }}>
-                Flagged
+                Hidden / Flagged
               </p>
             </div>
           </div>

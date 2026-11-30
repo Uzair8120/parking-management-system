@@ -1,73 +1,59 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { supabase } from "./supabase";
 
-function MyReports({ go, reports: newReports }) {
+function MyReports({ go }) {
   const [filter, setFilter] = useState("All reports");
+  const [reports, setReports] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  const defaultReports = [
-    {
-      id: 1,
-      location: "Main Bazaar, Khuiratta",
-      status: "Available",
-      time: "2 min ago",
-      flags: 0,
-    },
-    {
-      id: 2,
-      location: "College Road, Khuiratta",
-      status: "Available",
-      time: "8 min ago",
-      flags: 0,
-    },
-    {
-      id: 3,
-      location: "Kotli Road, Khuiratta",
-      status: "Withdrawn",
-      time: "27 min ago",
-      flags: 1,
-    },
-    {
-      id: 4,
-      location: "Hospital Road, Khuiratta",
-      status: "Available",
-      time: "44 min ago",
-      flags: 0,
-    },
-  ];
+  // Database se meri reports lao
+  useEffect(() => {
+    async function loadMyReports() {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) {
+        setLoading(false);
+        return;
+      }
 
-  // App.jsx se aane wali nayi reports ko is format me badlo
-  const incomingReports = (newReports || []).map((r, i) => ({
-    id: 100 + i,
-    location: r.name || `Spot at ${r.lat}, ${r.lng}`,
-    status:
-      r.status === "Full"
-        ? "Hidden"
-        : r.status === "Almost full"
-          ? "Available"
-          : "Available",
-    time: r.time || "Just now",
-    flags: 0,
-    lat: r.lat,
-    lng: r.lng,
-  }));
+      const { data, error } = await supabase
+        .from("parking_spots")
+        .select("*")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false });
 
-  // Pehle nayi wali, phir purani wali - taake nayi sab se upar aaye
-  const allReports = [...incomingReports, ...defaultReports];
-
-  const [reports, setReports] = useState(allReports);
+      if (!error && data) {
+        const mapped = data.map((r) => ({
+          id: r.id,
+          location: r.title || r.location || `Spot at ${r.lat}, ${r.lng}`,
+          status: r.status === "Full" ? "Hidden" : "Available",
+          time: r.created_at
+            ? new Date(r.created_at).toLocaleString()
+            : "Just now",
+          flags: 0,
+        }));
+        setReports(mapped);
+      }
+      setLoading(false);
+    }
+    loadMyReports();
+  }, []);
 
   const filtered =
     filter === "All reports"
       ? reports
       : reports.filter((r) => r.status === filter);
 
-  const handleWithdraw = (id) => {
-    setReports(
-      reports.map((r) => (r.id === id ? { ...r, status: "Withdrawn" } : r)),
-    );
+  const handleWithdraw = async (id) => {
+    // Pehle database se delete karo
+    await supabase.from("parking_spots").delete().eq("id", id);
+    // Phir screen se hatao
+    setReports(reports.filter((r) => r.id !== id));
   };
 
   const handleEdit = (location) => {
-    alert(`Edit: ${location} - Backend banega to yahan edit page khulega!`);
+    alert(`Edit: ${location}`);
   };
 
   const counts = {
@@ -94,6 +80,13 @@ function MyReports({ go, reports: newReports }) {
     { name: "Hidden", count: counts.hidden, color: "#DC2626", bg: "#FEF2F2" },
   ];
 
+  if (loading)
+    return (
+      <p style={{ textAlign: "center", padding: 40 }}>
+        Loading your reports...
+      </p>
+    );
+
   return (
     <div style={{ fontFamily: "Inter, sans-serif" }}>
       <div
@@ -107,7 +100,6 @@ function MyReports({ go, reports: newReports }) {
           padding: "18px 22px 12px 22px",
         }}
       >
-        {/* TOP BAR */}
         <div
           style={{
             display: "flex",
@@ -176,7 +168,6 @@ function MyReports({ go, reports: newReports }) {
           </div>
         </div>
 
-        {/* HEADER */}
         <div
           style={{
             display: "flex",
@@ -210,7 +201,6 @@ function MyReports({ go, reports: newReports }) {
           </button>
         </div>
 
-        {/* 4 TABS */}
         <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
           {tabs.map((t) => (
             <button
@@ -246,7 +236,6 @@ function MyReports({ go, reports: newReports }) {
           ))}
         </div>
 
-        {/* TABLE */}
         <div
           style={{
             border: "1px solid #F1F5F9",
@@ -271,7 +260,6 @@ function MyReports({ go, reports: newReports }) {
             <span style={{ flex: 0.5, textAlign: "center" }}>FLAGS</span>
             <span style={{ flex: 1, textAlign: "right" }}>ACTIONS</span>
           </div>
-
           {filtered.map((r) => (
             <div
               key={r.id}
@@ -294,17 +282,8 @@ function MyReports({ go, reports: newReports }) {
                     padding: "3px 8px",
                     borderRadius: 20,
                     background:
-                      r.status === "Available"
-                        ? "#DCFCE7"
-                        : r.status === "Withdrawn"
-                          ? "#F1F5F9"
-                          : "#FEE2E2",
-                    color:
-                      r.status === "Available"
-                        ? "#15803D"
-                        : r.status === "Withdrawn"
-                          ? "#64748B"
-                          : "#DC2626",
+                      r.status === "Available" ? "#DCFCE7" : "#FEE2E2",
+                    color: r.status === "Available" ? "#15803D" : "#DC2626",
                   }}
                 >
                   ● {r.status}
@@ -347,7 +326,6 @@ function MyReports({ go, reports: newReports }) {
               </span>
             </div>
           ))}
-
           {filtered.length === 0 && (
             <p
               style={{
@@ -357,11 +335,10 @@ function MyReports({ go, reports: newReports }) {
                 padding: "20px",
               }}
             >
-              No reports in this filter.
+              No reports yet. Go to Report a spot to add one.
             </p>
           )}
         </div>
-
         <p
           style={{
             fontSize: 8,
@@ -373,24 +350,8 @@ function MyReports({ go, reports: newReports }) {
           ParkingSpotter reports show community availability only. Spots are not
           reserved or guaranteed. Local rules apply.
         </p>
-
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            marginTop: 10,
-            paddingTop: 10,
-            borderTop: "1px solid #F1F5F9",
-          }}
-        >
-          <b style={{ fontSize: 11 }}></b>
-          <span style={{ fontSize: 10, color: "#64748B", letterSpacing: 1 }}>
-            KEEP TRACK
-          </span>
-        </div>
       </div>
     </div>
   );
 }
-
 export default MyReports;

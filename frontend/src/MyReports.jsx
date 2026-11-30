@@ -5,12 +5,36 @@ function MyReports({ go }) {
   const [filter, setFilter] = useState("All reports");
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [userName, setUserName] = useState("Guest");
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
 
   useEffect(() => {
     async function loadMyReports() {
+      // 1. Pehle login user nikalo
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (!user) {
+        setIsLoggedIn(false);
+        setLoading(false);
+        return;
+      }
+
+      setIsLoggedIn(true);
+      setUserName(
+        user.user_metadata?.display_name ||
+          user.user_metadata?.full_name ||
+          user.user_metadata?.name ||
+          user.email?.split("@")[0] ||
+          "User",
+      );
+
+      // 2. SIRF ISI USER KI REPORTS LAO - YEHI MAIN CHANGE HAI
       const { data, error } = await supabase
         .from("parking_spots")
         .select("*")
+        .eq("user_id", user.id)
         .order("created_at", { ascending: false });
 
       if (error) console.log("MyReports Error:", error.message);
@@ -40,6 +64,7 @@ function MyReports({ go }) {
       : reports.filter((r) => r.status === filter);
 
   const handleWithdraw = async (id) => {
+    if (!window.confirm("Withdraw this report?")) return;
     await supabase.from("parking_spots").delete().eq("id", id);
     setReports(reports.filter((r) => r.id !== id));
   };
@@ -78,6 +103,45 @@ function MyReports({ go }) {
         Loading your reports...
       </p>
     );
+
+  // Agar login nahi hai to ye dikhao
+  if (!isLoggedIn) {
+    return (
+      <div
+        style={{
+          fontFamily: "Inter, sans-serif",
+          maxWidth: 1050,
+          margin: "0 auto",
+          background: "#fff",
+          borderRadius: 18,
+          padding: "40px 22px",
+          textAlign: "center",
+          boxShadow: "0 10px 30px rgba(0,0,0,0.06)",
+        }}
+      >
+        <h2 style={{ fontSize: 17, fontWeight: 800 }}>My reports</h2>
+        <p style={{ fontSize: 11, color: "#64748B" }}>
+          Please login to see your reports.
+        </p>
+        <button
+          onClick={() => go("login")}
+          style={{
+            background: "#2563EB",
+            color: "#fff",
+            border: "none",
+            padding: "8px 16px",
+            borderRadius: 6,
+            fontSize: 11,
+            fontWeight: 700,
+            cursor: "pointer",
+            marginTop: 10,
+          }}
+        >
+          Log in
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div style={{ fontFamily: "Inter, sans-serif" }}>
@@ -154,9 +218,9 @@ function MyReports({ go }) {
                 fontWeight: 700,
               }}
             >
-              M
+              {userName.charAt(0).toUpperCase()}
             </span>
-            <span style={{ fontSize: 10, fontWeight: 600 }}>Uzair ▼</span>
+            <span style={{ fontSize: 10, fontWeight: 600 }}>{userName} ▼</span>
           </div>
         </div>
 
@@ -173,7 +237,8 @@ function MyReports({ go }) {
               My reports
             </h2>
             <p style={{ fontSize: 10, color: "#64748B", margin: 0 }}>
-              See or withdraw reports you submitted.
+              See or withdraw reports you submitted. Showing only{" "}
+              <b>{userName}</b> reports.
             </p>
           </div>
           <button

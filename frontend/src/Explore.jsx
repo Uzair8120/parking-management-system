@@ -36,7 +36,7 @@ function Explore({ go, onSelectSpot, reports }) {
 
   const defaultSpots = [
     [
-      "Main Bazaar, Khuiratta",
+      "Bypass Road, Khuiratta",
       "120m • Available",
       "2 min",
       "#DCFCE7",
@@ -46,7 +46,7 @@ function Explore({ go, onSelectSpot, reports }) {
       "74.0270",
     ],
     [
-      "College Road, Khuiratta",
+      "Main Bazar, Khuiratta",
       "350m • Available",
       "8 min",
       "#DCFCE7",
@@ -56,7 +56,7 @@ function Explore({ go, onSelectSpot, reports }) {
       "74.0280",
     ],
     [
-      "Kotli Road, Khuiratta",
+      "Lari Ada, Khuiratta",
       "410m • Likely taken",
       "27 min",
       "#FEF3C7",
@@ -66,7 +66,7 @@ function Explore({ go, onSelectSpot, reports }) {
       "74.0290",
     ],
     [
-      "Hospital Road, Khuiratta",
+      "Police Station Road, Khuiratta",
       "480m • Available",
       "44 min",
       "#F1F5F9",
@@ -74,6 +74,16 @@ function Explore({ go, onSelectSpot, reports }) {
       "Guest",
       "33.3630",
       "74.0300",
+    ],
+    [
+      "THQ Hospital, Khuiratta",
+      "500m • Available",
+      "10 min",
+      "#DCFCE7",
+      "#15803D",
+      "Guest",
+      "33.3640",
+      "74.0310",
     ],
   ];
 

@@ -100,7 +100,7 @@ function Spot({ go, spot, user }) {
       fetchBookings();
       alert(`${selectedSpace} Book ho gaya - ${duration} ghante ke liye`);
     } else {
-      alert("Book nahi hua, dobara try karo");
+      alert("Error: " + error.message);
     }
   };
 

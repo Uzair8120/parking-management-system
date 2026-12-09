@@ -166,7 +166,14 @@ function App() {
             user={user}
           />
         )}
-        {page === "spot" && <Spot go={go} spot={selectedSpot} />}
+        {page === "spot" && (
+          <Spot
+            key={selectedSpot.name}
+            go={go}
+            spot={selectedSpot}
+            user={user}
+          />
+        )}
         {page === "signup" && <Signup go={go} onLogin={handleLogin} />}
         {page === "login" && <Login go={go} onLogin={handleLogin} />}
         {page === "report" && <Report go={go} onAdd={addReport} user={user} />}

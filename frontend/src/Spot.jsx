@@ -1,43 +1,75 @@
 import { useState, useEffect } from "react";
+import { supabase } from "./supabase";
 
-function Spot({ go, spot }) {
+function Spot({ go, spot, user }) {
   const [flagged, setFlagged] = useState(false);
   const [showFlagMsg, setShowFlagMsg] = useState(false);
 
-  // --- 10 SPACES + BOOKING SYSTEM ---
+  // --- SUPABASE BOOKING SYSTEM - 10 SPACES ---
   const [selectedSpace, setSelectedSpace] = useState(null);
   const [duration, setDuration] = useState(1);
   const [bookings, setBookings] = useState({});
   const [now, setNow] = useState(Date.now());
 
-  // Jab nayi jagah khule to purani booking clear - taake har jagah alag rahe
-  useEffect(() => {
-    setBookings({});
-    setSelectedSpace(null);
-  }, [spot?.name]);
+  const spotName = spot?.name || "Main Bazar, Khuiratta";
+  const userName = user?.name || user?.email?.split("@")[0] || "Guest";
 
-  // Har 10 second baad time check
+  // 1. Supabase se booking lao - is jagah ki
+  const fetchBookings = async () => {
+    const { data } = await supabase
+      .from("parking_bookings")
+      .select("*")
+      .eq("spot_name", spotName)
+      .eq("status", "booked");
+
+    if (data) {
+      const map = {};
+      data.forEach((b) => {
+        // Agar time khatam to ignore
+        if (new Date(b.end_time).getTime() > Date.now()) {
+          map[b.space_no] = {
+            endTime: new Date(b.end_time).getTime(),
+            user_name: b.user_name,
+            id: b.id,
+          };
+        }
+      });
+      setBookings(map);
+    }
+  };
+
+  useEffect(() => {
+    fetchBookings();
+    setSelectedSpace(null);
+  }, [spotName]);
+
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 10000);
     return () => clearInterval(timer);
   }, []);
 
-  // Time khatam hote hi khud khali
+  // Har 10 sec me refresh - taake doosre ki booking nazar aaye
   useEffect(() => {
-    let changed = false;
-    const newBookings = { ...bookings };
-    Object.keys(newBookings).forEach((key) => {
-      if (now >= newBookings[key].endTime) {
-        delete newBookings[key];
-        changed = true;
+    const timer = setInterval(fetchBookings, 10000);
+    return () => clearInterval(timer);
+  }, [spotName]);
+
+  // Time khatam hone pe auto khali - Supabase se bhi delete
+  useEffect(() => {
+    Object.keys(bookings).forEach(async (key) => {
+      if (now >= bookings[key].endTime) {
+        await supabase
+          .from("parking_bookings")
+          .update({ status: "expired" })
+          .eq("id", bookings[key].id);
       }
     });
-    if (changed) setBookings(newBookings);
   }, [now]);
 
   const spaces = Array.from({ length: 10 }, (_, i) => `A${i + 1}`);
 
-  const handleBook = () => {
+  // 2. BOOK - Supabase me save
+  const handleBook = async () => {
     if (!selectedSpace) {
       alert("Pehle koi ek space select karo - jaise A1");
       return;
@@ -46,22 +78,54 @@ function Spot({ go, spot }) {
       alert("Ye space pehle se booked hai");
       return;
     }
-    const endTime = Date.now() + duration * 60 * 60 * 1000;
-    setBookings({ ...bookings, [selectedSpace]: { endTime, duration } });
+    const endTime = new Date(
+      Date.now() + duration * 60 * 60 * 1000,
+    ).toISOString();
+    const { data, error } = await supabase
+      .from("parking_bookings")
+      .insert([
+        {
+          spot_name: spotName,
+          space_no: selectedSpace,
+          user_name: userName,
+          duration_hours: duration,
+          end_time: endTime,
+          status: "booked",
+        },
+      ])
+      .select()
+      .single();
+
+    if (!error && data) {
+      fetchBookings();
+      alert(`${selectedSpace} Book ho gaya - ${duration} ghante ke liye`);
+    } else {
+      alert("Book nahi hua, dobara try karo");
+    }
   };
 
-  const handleExtend = (spaceNo) => {
-    const newBookings = { ...bookings };
-    newBookings[spaceNo].endTime =
-      newBookings[spaceNo].endTime + 60 * 60 * 1000;
-    setBookings(newBookings);
+  // 3. +1 HOUR BARHAO - Supabase me update
+  const handleExtend = async (spaceNo) => {
+    const old = bookings[spaceNo];
+    if (!old) return;
+    const newEnd = new Date(old.endTime + 60 * 60 * 1000).toISOString();
+    await supabase
+      .from("parking_bookings")
+      .update({ end_time: newEnd })
+      .eq("id", old.id);
+    fetchBookings();
   };
 
-  const handleCheckout = (spaceNo) => {
-    const newBookings = { ...bookings };
-    delete newBookings[spaceNo];
-    setBookings(newBookings);
-    if (selectedSpace === spaceNo) setSelectedSpace(null);
+  // 4. CHECKOUT - Supabase se khali
+  const handleCheckout = async (spaceNo) => {
+    const old = bookings[spaceNo];
+    if (!old) return;
+    await supabase
+      .from("parking_bookings")
+      .update({ status: "checked_out" })
+      .eq("id", old.id);
+    fetchBookings();
+    setSelectedSpace(null);
   };
 
   const getRemaining = (endTime) => {
@@ -77,7 +141,7 @@ function Spot({ go, spot }) {
 
   const lat = spot && spot.lat ? spot.lat : "33.3600";
   const lng = spot && spot.lng ? spot.lng : "74.0270";
-  const reporter = spot && spot.reporter_name ? spot.reporter_name : "Guest";
+  const reporter = spot && spot.reporter_name ? spot.reporter_name : userName;
 
   const openDirections = () => {
     window.open(
@@ -188,7 +252,7 @@ function Spot({ go, spot }) {
                 margin: 0,
               }}
             >
-              {spot ? spot.name : "Main Bazaar, Khuiratta"}
+              {spot ? spot.name : "Main Bazar, Khuiratta"}
             </h1>
 
             <div
@@ -341,7 +405,7 @@ function Spot({ go, spot }) {
           </div>
         </div>
 
-        {/* ===== 10 SPACES + BOOKING ===== */}
+        {/* ===== 10 SPACES + SUPABASE BOOKING ===== */}
         <div
           style={{
             marginTop: 18,
@@ -416,15 +480,27 @@ function Spot({ go, spot }) {
                     {isBooked ? "● Booked" : "● Khali"}
                   </p>
                   {isBooked && (
-                    <p
-                      style={{
-                        fontSize: 8,
-                        color: "#64748B",
-                        margin: "3px 0 0 0",
-                      }}
-                    >
-                      {getRemaining(bookings[s].endTime)}
-                    </p>
+                    <>
+                      <p
+                        style={{
+                          fontSize: 8,
+                          color: "#64748B",
+                          margin: "3px 0 0 0",
+                        }}
+                      >
+                        {getRemaining(bookings[s].endTime)}
+                      </p>
+                      <p
+                        style={{
+                          fontSize: 8,
+                          color: "#2563EB",
+                          margin: "2px 0 0 0",
+                          fontWeight: 700,
+                        }}
+                      >
+                        by {bookings[s].user_name}
+                      </p>
+                    </>
                   )}
                 </div>
               );
@@ -464,7 +540,7 @@ function Spot({ go, spot }) {
             </div>
             <p style={{ fontSize: 10, color: "#64748B", margin: "6px 0 0 0" }}>
               {selectedSpace
-                ? `Tumne ${selectedSpace} select kiya hai - ${duration} ghante ke liye`
+                ? `Tumne ${selectedSpace} select kiya hai - ${duration} ghante ke liye - ${userName} ke naam se`
                 : "Pehle upar se koi ek khali space select karo"}
             </p>
           </div>
@@ -526,24 +602,6 @@ function Spot({ go, spot }) {
               </>
             )}
           </div>
-
-          {selectedSpace && bookings[selectedSpace] && (
-            <p
-              style={{
-                background: "#FEF3C7",
-                color: "#92400E",
-                fontSize: 11,
-                padding: "8px 10px",
-                borderRadius: 6,
-                marginTop: 10,
-                textAlign: "center",
-              }}
-            >
-              {selectedSpace} booked hai -{" "}
-              {getRemaining(bookings[selectedSpace].endTime)} | Time khatam hote
-              hi khud khali ho jayega.
-            </p>
-          )}
         </div>
 
         <div

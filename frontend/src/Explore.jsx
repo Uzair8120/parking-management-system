@@ -1,12 +1,15 @@
 import { useState, useEffect } from "react";
 import { supabase } from "./supabase";
 
-function Explore({ go, onSelectSpot, reports }) {
+function Explore({ go, onSelectSpot, reports, user }) {
   const [selected, setSelected] = useState(0);
   const [radius, setRadius] = useState("500m");
   const [search, setSearch] = useState("");
   const [dbSpots, setDbSpots] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  // ASAL NAAM - Jo banda login hai uska naam, warna Guest
+  const userName = user?.name || user?.email?.split("@")[0] || "Guest";
 
   useEffect(() => {
     const fetchSpots = async () => {
@@ -42,7 +45,7 @@ function Explore({ go, onSelectSpot, reports }) {
       "2 min",
       "#DCFCE7",
       "#15803D",
-      "Uzair",
+      userName,
       "33.3600",
       "74.0270",
     ],
@@ -52,7 +55,7 @@ function Explore({ go, onSelectSpot, reports }) {
       "8 min",
       "#DCFCE7",
       "#15803D",
-      "Guest",
+      userName,
       "33.3610",
       "74.0280",
     ],
@@ -62,13 +65,12 @@ function Explore({ go, onSelectSpot, reports }) {
       "5 min",
       "#DCFCE7",
       "#15803D",
-      "Guest",
+      userName,
       "33.3620",
       "74.0290",
     ],
   ];
 
-  // Ab hamesha sirf ye 3 hi dikhengi, Report / Supabase wali alag se nahi aayengi
   let spots = defaultSpots;
 
   const filteredSpots = spots.filter(

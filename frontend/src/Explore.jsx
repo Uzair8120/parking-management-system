@@ -34,10 +34,11 @@ function Explore({ go, onSelectSpot, reports }) {
     return `${Math.floor(hrs / 24)} day`;
   };
 
+  // SIRF 3 JAGAH - KHUIRATTA KI MAIN PARKING
   const defaultSpots = [
     [
-      "Bypass Road, Khuiratta",
-      "120m • Available",
+      "Main Bazar, Khuiratta",
+      "120m • 10 Spaces",
       "2 min",
       "#DCFCE7",
       "#15803D",
@@ -46,8 +47,8 @@ function Explore({ go, onSelectSpot, reports }) {
       "74.0270",
     ],
     [
-      "Main Bazar, Khuiratta",
-      "350m • Available",
+      "Lari Ada, Khuiratta",
+      "350m • 10 Spaces",
       "8 min",
       "#DCFCE7",
       "#15803D",
@@ -56,76 +57,19 @@ function Explore({ go, onSelectSpot, reports }) {
       "74.0280",
     ],
     [
-      "Lari Ada, Khuiratta",
-      "410m • Likely taken",
-      "27 min",
-      "#FEF3C7",
-      "#92400E",
+      "Bypass Road, Khuiratta",
+      "410m • 10 Spaces",
+      "5 min",
+      "#DCFCE7",
+      "#15803D",
       "Guest",
       "33.3620",
       "74.0290",
     ],
-    [
-      "Police Station Road, Khuiratta",
-      "480m • Available",
-      "44 min",
-      "#F1F5F9",
-      "#475569",
-      "Guest",
-      "33.3630",
-      "74.0300",
-    ],
-    [
-      "THQ Hospital, Khuiratta",
-      "500m • Available",
-      "10 min",
-      "#DCFCE7",
-      "#15803D",
-      "Guest",
-      "33.3640",
-      "74.0310",
-    ],
   ];
 
+  // Ab hamesha sirf ye 3 hi dikhengi, Report / Supabase wali alag se nahi aayengi
   let spots = defaultSpots;
-
-  if (reports && reports.length > 0) {
-    spots = reports.map((r) => {
-      let bg = "#DCFCE7";
-      let color = "#15803D";
-      if (r.status === "Almost full") {
-        bg = "#FEF3C7";
-        color = "#92400E";
-      }
-      if (r.status === "Full") {
-        bg = "#F1F5F9";
-        color = "#475569";
-      }
-      return [
-        r.name,
-        r.dist,
-        r.time,
-        bg,
-        color,
-        r.reporter_name || "Guest",
-        r.lat || "33.3600",
-        r.lng || "74.0270",
-      ];
-    });
-  } else if (dbSpots.length > 0) {
-    spots = dbSpots.map((s) => {
-      return [
-        s.title || s.location,
-        `${s.location} • ${s.price || "Free"}`,
-        timeAgo(s.created_at),
-        "#DCFCE7",
-        "#15803D",
-        s.reporter_name || "Guest",
-        s.lat || "33.3600",
-        s.lng || "74.0270",
-      ];
-    });
-  }
 
   const filteredSpots = spots.filter(
     ([name, dist, time, bg, color, reporter]) =>
@@ -134,7 +78,6 @@ function Explore({ go, onSelectSpot, reports }) {
         .includes(search.toLowerCase()),
   );
 
-  // FIXED: Ab filtered wali list se hi spot uthayega, galat index nahi
   const openSpot = (spotArray) => {
     const s = spotArray;
     onSelectSpot({
@@ -459,14 +402,14 @@ function Explore({ go, onSelectSpot, reports }) {
             >
               ● Live - {spots.length} in area
             </div>
-            {[0, 1, 2, 3].map((i) => (
+            {[0, 1, 2].map((i) => (
               <div
                 key={i}
                 onClick={() => setSelected(i)}
                 style={{
                   position: "absolute",
-                  top: ["30%", "55%", "70%", "72%"][i],
-                  left: ["35%", "60%", "45%", "78%"][i],
+                  top: ["30%", "55%", "70%"][i],
+                  left: ["35%", "60%", "45%"][i],
                   background: selected === i ? "#2563EB" : "#16A34A",
                   color: "#fff",
                   width: 26,
